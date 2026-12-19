@@ -35,7 +35,19 @@ function twilioSignatureOk(req, url, params) {
 }
 
 function dashboardAllowed(req) {
-  return !config.dashboardToken || req.query.token === config.dashboardToken;
+  const given = req.query?.token || req.headers["x-dashboard-token"];
+  return !config.dashboardToken || given === config.dashboardToken;
+}
+
+function simTransport() {
+  const t = {
+    buffer: "",
+    sendText(token) {
+      t.buffer += token;
+    },
+    end() {},
+  };
+  return t;
 }
 
 export function buildServer() {
@@ -152,6 +164,42 @@ export function buildServer() {
         clearInterval(ping);
       });
     });
+  });
+
+  // Typed test calls from the dashboard (same agent and policy, no phone needed).
+  app.post("/api/sim/start", async (req, reply) => {
+    if (!dashboardAllowed(req)) return reply.code(401).send("Unauthorized");
+    const from = String(req.body?.from || "+14155550199").slice(0, 20);
+    const attest = ["A", "B", "C"].includes(req.body?.attest) ? req.body.attest : "A";
+    const callSid = "SIM" + Date.now().toString(36);
+    const session = new CallSession({ callSid, from, transport: simTransport() });
+    sessions.set(callSid, session);
+    const { signals } = await gatherCallSignals({ From: from, StirVerstat: `TN-Validation-Passed-${attest}` });
+    for (const sig of signals) session.addSignal(sig.code, sig.evidence);
+    await maybeEscalate(session);
+    session.log("agent", greeting());
+    return { callSid, greeting: greeting() };
+  });
+
+  app.post("/api/sim/say", async (req, reply) => {
+    if (!dashboardAllowed(req)) return reply.code(401).send("Unauthorized");
+    const session = sessions.get(String(req.body?.callSid || ""));
+    if (!session || !session.callSid.startsWith("SIM")) return reply.code(404).send({ error: "No such test call" });
+    const text = String(req.body?.text || "").slice(0, 500);
+    if (!text.trim()) return { reply: "" };
+    session.transport.buffer = "";
+    await handlePrompt(session, text);
+    return { reply: session.transport.buffer.replace(/\s+/g, " ").trim(), handoff: Boolean(session.pendingHandoff), risk: session.risk.snapshot() };
+  });
+
+  app.post("/api/sim/end", async (req, reply) => {
+    if (!dashboardAllowed(req)) return reply.code(401).send("Unauthorized");
+    const session = sessions.get(String(req.body?.callSid || ""));
+    if (session?.callSid.startsWith("SIM")) {
+      session.end();
+      sessions.delete(session.callSid);
+    }
+    return { ok: true };
   });
 
   app.get("/", async (req, reply) => reply.redirect("/dashboard"));

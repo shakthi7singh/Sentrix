@@ -44,6 +44,12 @@
   .item.alert { border-color: var(--high); }
   .item.sms { border-color: var(--accent); }
   .empty { color: var(--muted); font-size: 14px; }
+  .sim { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+  .sim .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .sim button { background: #1d3a5c; color: var(--text); border: 1px solid #2c537f; border-radius: 8px; padding: 8px 12px; cursor: pointer; font: inherit; }
+  .sim button:disabled { opacity: .45; cursor: default; }
+  .sim input { flex: 1; min-width: 200px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+  .sim .d { color: var(--muted); font-size: 13px; margin-top: 6px; min-height: 18px; }
   @media (max-width: 1000px) { main { grid-template-columns: 1fr; height: auto; } aside, #right { border: 0; } }
 </style>
 </head>
@@ -66,6 +72,19 @@
       </div>
       <div class="bar"><div class="needle" id="needle" style="left:0%"></div></div>
       <div class="legend"><span>Low: fix it</span><span>Medium: code to phone on file</span><span>High: no changes, alert owner</span></div>
+    </div>
+    <div class="sim">
+      <h2>Test by typing (no phone needed)</h2>
+      <div class="row">
+        <button id="simOwner" type="button">Call as Priya, from her own phone</button>
+        <button id="simStranger" type="button">Call from an unknown number</button>
+        <button id="simEnd" type="button" disabled>Hang up</button>
+      </div>
+      <form id="simForm" class="row">
+        <input id="simText" placeholder="Start a test call, then type what the caller says…" autocomplete="off" disabled>
+        <button id="simSend" disabled>Send</button>
+      </form>
+      <div id="simStatus" class="d"></div>
     </div>
     <h2>Conversation</h2>
     <div id="transcript"><p class="empty">The transcript appears here during a call.</p></div>
@@ -177,6 +196,46 @@
   }
 
   const qs = new URLSearchParams(location.search);
+  const token = qs.get("token") || "";
+  let simSid = null;
+  async function api(path, body) {
+    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "x-dashboard-token": token }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(r.status === 401 ? "Wrong or missing dashboard token" : "Server error " + r.status);
+    return r.json();
+  }
+  function simState(on) {
+    $("simText").disabled = !on; $("simSend").disabled = !on; $("simEnd").disabled = !on;
+    $("simOwner").disabled = on; $("simStranger").disabled = on;
+    if (on) $("simText").focus();
+  }
+  async function startSim(from) {
+    try {
+      $("simStatus").textContent = "Connecting…";
+      const r = await api("/api/sim/start", { from });
+      simSid = r.callSid; selected = simSid; simState(true);
+      $("simStatus").textContent = "Test call live from " + from;
+    } catch (e) { $("simStatus").textContent = e.message; }
+  }
+  $("simOwner").addEventListener("click", () => startSim("+15550001001"));
+  $("simStranger").addEventListener("click", () => startSim("+14155550199"));
+  $("simEnd").addEventListener("click", async () => {
+    if (simSid) await api("/api/sim/end", { callSid: simSid }).catch(() => {});
+    simSid = null; simState(false); $("simStatus").textContent = "Test call ended.";
+  });
+  $("simForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = $("simText").value.trim();
+    if (!text || !simSid) return;
+    $("simText").value = "";
+    $("simSend").disabled = true;
+    $("simStatus").textContent = "Agent is replying…";
+    try {
+      const r = await api("/api/sim/say", { callSid: simSid, text });
+      $("simStatus").textContent = r.handoff ? "The agent handed the call to a human." : "";
+    } catch (err) { $("simStatus").textContent = err.message; }
+    $("simSend").disabled = false;
+    $("simText").focus();
+  });
   const es = new EventSource("/events" + (qs.get("token") ? "?token=" + encodeURIComponent(qs.get("token")) : ""));
   es.onmessage = (m) => handle(JSON.parse(m.data));
 </script>
