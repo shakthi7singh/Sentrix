@@ -7,7 +7,12 @@ export const config = {
   // Product name used in greetings, SMS and the dashboard.
   brandName: env.BRAND_NAME || "Sentrix",
   port: Number(env.PORT || 8080),
-  publicHost: (env.PUBLIC_HOST || "").replace(/^https?:\/\//, "").replace(/\/$/, ""),
+  // Render sets RENDER_EXTERNAL_HOSTNAME automatically.
+  publicHost: (env.PUBLIC_HOST || env.RENDER_EXTERNAL_HOSTNAME || "").replace(/^https?:\/\//, "").replace(/\/$/, ""),
+  // Which AI model runs the agent: "gemini" (free tier) or "claude".
+  llmProvider: env.LLM_PROVIDER || (env.GEMINI_API_KEY && !env.ANTHROPIC_API_KEY ? "gemini" : "claude"),
+  geminiApiKey: env.GEMINI_API_KEY || "",
+  geminiModel: env.GEMINI_MODEL || "gemini-flash-latest",
   claudeModel: env.CLAUDE_MODEL || "claude-opus-5-5",
   claudeEffort: env.CLAUDE_EFFORT || "low",
   twilioAccountSid: env.TWILIO_ACCOUNT_SID || "",

@@ -16,7 +16,7 @@ export class CallSession {
     this.escalated = false;
     this.pendingHandoff = null;
     this.messages = []; // Claude conversation
-    this.interruptNote = null;
+    this.interruptNote = null; // text the caller heard before talking over the agent
     this.queue = Promise.resolve();
     this.abort = null;
     this.startedAt = Date.now();

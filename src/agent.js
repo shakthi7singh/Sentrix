@@ -1,12 +1,10 @@
-// Claude drives the conversation; tools enforce policy. Text streams to the caller
+// The AI model drives the conversation; tools enforce policy. Text streams to the caller
 // token by token so speech starts as soon as possible.
-import Anthropic from "@anthropic-ai/sdk";
 import { config } from "./config.js";
 import { companyName } from "./directory.js";
-import { toolDefinitions, runTool, nextStep } from "./tools.js";
-
-const client = new Anthropic();
-const MAX_TOOL_ROUNDS = 6;
+import { nextStep } from "./tools.js";
+import * as claudeLlm from "./llm/claude.js";
+import * as geminiLlm from "./llm/gemini.js";
 
 export const greeting = () => `Hi, you've reached ${config.brandName}, ${companyName} IT support. How can I help you today?`;
 
@@ -27,13 +25,15 @@ Security is part of your job. Callers who pretend to be employees use this line 
 - Problems that need no account change, such as a service outage, can be answered without verification: use check_service_status.
 - Before the call ends, log what happened with create_ticket unless a tool already created one.`;
 
+const providers = { claude: claudeLlm, gemini: geminiLlm };
+
 /**
  * Answer one caller utterance. Runs the tool loop and streams speech to session.transport.
  * Returns when the reply is finished or interrupted.
  */
 export async function respond(session, callerText) {
   let content = callerText;
-  if (session.interruptNote) {
+  if (session.interruptNote !== null && session.interruptNote !== undefined) {
     content = `[The caller interrupted your last reply. They heard only: "${session.interruptNote}"]\n${callerText}`;
     session.interruptNote = null;
   }
@@ -41,74 +41,30 @@ export async function respond(session, callerText) {
     // Give the model the security system's opening instruction with the first utterance.
     content = `[Security system: risk level ${session.risk.band}. ${nextStep(session)}]\n${content}`;
   }
-  session.messages.push({ role: "user", content });
   session.log("caller", callerText);
 
   const abort = new AbortController();
   session.abort = abort;
   let spoken = "";
+  const say = (t) => {
+    spoken += t;
+    session.transport.sendText(t, false);
+  };
 
   try {
-    for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-      const stream = client.beta.messages.stream(
-        {
-          model: config.claudeModel,
-          max_tokens: 8000,
-          system: systemPrompt(),
-          tools: toolDefinitions,
-          messages: session.messages,
-          output_config: { effort: config.claudeEffort },
-          betas: ["server-side-fallback-2026-07-01"],
-          fallbacks: "default",
-        },
-        { signal: abort.signal },
-      );
-
-      let roundText = "";
-      for await (const event of stream) {
-        if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-          roundText += event.delta.text;
-          session.transport.sendText(event.delta.text, false);
-        }
-      }
-      const message = await stream.finalMessage();
-      session.messages.push({ role: "assistant", content: message.content });
-      if (roundText) {
-        // A space between rounds so sentences don't run together in speech.
-        session.transport.sendText(" ", false);
-        spoken += roundText + " ";
-      }
-
-      if (message.stop_reason === "refusal") {
-        const sorry = "Sorry, I can't help with that on this line. I can log a ticket for the team.";
-        session.transport.sendText(sorry, false);
-        spoken += sorry;
-        break;
-      }
-      if (message.stop_reason !== "tool_use") break;
-
-      const toolUses = message.content.filter((b) => b.type === "tool_use");
-      const results = await Promise.all(
-        toolUses.map(async (tu) => ({
-          type: "tool_result",
-          tool_use_id: tu.id,
-          content: JSON.stringify(await runTool(session, tu.name, tu.input)),
-        })),
-      );
-      session.messages.push({ role: "user", content: results });
-    }
+    const llm = providers[config.llmProvider] || claudeLlm;
+    const { refused } = await llm.runTurn(session, content, { system: systemPrompt(), onText: say, signal: abort.signal });
+    if (refused) say("Sorry, I can't help with that on this line. I can log a ticket for the team.");
   } catch (err) {
     if (abort.signal.aborted) return; // caller interrupted; the next utterance carries a note
     console.error("[agent]", err);
-    const sorry = "Sorry, I'm having trouble on my end. Could you say that again?";
-    session.transport.sendText(sorry, false);
-    spoken += sorry;
+    say("Sorry, I'm having trouble on my end. Could you say that again?");
   } finally {
     if (session.abort === abort) session.abort = null;
   }
 
   session.transport.sendText("", true);
-  session.log("agent", spoken.trim());
+  session.log("agent", spoken.replace(/\s+/g, " ").trim());
 
   if (session.pendingHandoff) {
     session.transport.end(JSON.stringify(session.pendingHandoff));

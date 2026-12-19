@@ -1,0 +1,24 @@
+# One-click deploy on Render's free plan: https://render.com/deploy
+services:
+  - type: web
+    name: sentrix
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_PHONE_NUMBER
+        sync: false
+      - key: DASHBOARD_TOKEN
+        generateValue: true
+      - key: BRAND_NAME
+        value: Sentrix
