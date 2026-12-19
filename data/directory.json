@@ -1,0 +1,79 @@
+{
+  "company": "Northwind Labs",
+  "_note": "Fictional demo data. Copy this file to data/directory.local.json and put your own test phone numbers in registeredPhone to receive SMS during a demo.",
+  "employees": [
+    {
+      "employeeId": "E1001",
+      "name": "Priya Raman",
+      "title": "Software Engineer",
+      "department": "Engineering",
+      "manager": "Daniel Okafor",
+      "office": "Bengaluru",
+      "timezone": "Asia/Kolkata",
+      "registeredPhone": "+15550001001",
+      "email": "priya.raman@northwind.example",
+      "accountStatus": "locked",
+      "recentTickets": []
+    },
+    {
+      "employeeId": "E1002",
+      "name": "Daniel Okafor",
+      "title": "Director of Engineering",
+      "department": "Engineering",
+      "manager": "Maria Lopez",
+      "office": "London",
+      "timezone": "Europe/London",
+      "registeredPhone": "+15550001002",
+      "email": "daniel.okafor@northwind.example",
+      "accountStatus": "active",
+      "recentTickets": []
+    },
+    {
+      "employeeId": "E1003",
+      "name": "Maria Lopez",
+      "title": "Chief Technology Officer",
+      "department": "Executive",
+      "manager": "Samuel Grant",
+      "office": "New York",
+      "timezone": "America/New_York",
+      "registeredPhone": "+15550001003",
+      "email": "maria.lopez@northwind.example",
+      "accountStatus": "active",
+      "recentTickets": []
+    },
+    {
+      "employeeId": "E1004",
+      "name": "James Chen",
+      "title": "Accountant",
+      "department": "Finance",
+      "manager": "Aisha Bello",
+      "office": "Singapore",
+      "timezone": "Asia/Singapore",
+      "registeredPhone": "+15550001004",
+      "email": "james.chen@northwind.example",
+      "accountStatus": "active",
+      "recentTickets": [
+        { "id": "T-2041", "summary": "VPN disconnects every hour", "openedDaysAgo": 2 }
+      ]
+    },
+    {
+      "employeeId": "E1005",
+      "name": "Aisha Bello",
+      "title": "Finance Director",
+      "department": "Finance",
+      "manager": "Samuel Grant",
+      "office": "Singapore",
+      "timezone": "Asia/Singapore",
+      "registeredPhone": "+15550001005",
+      "email": "aisha.bello@northwind.example",
+      "accountStatus": "active",
+      "recentTickets": []
+    }
+  ],
+  "services": {
+    "email": { "status": "operational" },
+    "vpn": { "status": "degraded", "note": "Some users in Asia see disconnects; engineers are working on it." },
+    "sso": { "status": "operational" },
+    "wifi": { "status": "operational" }
+  }
+}

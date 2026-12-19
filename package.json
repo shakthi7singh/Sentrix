@@ -1,0 +1,23 @@
+{
+  "name": "sentrix",
+  "version": "0.1.0",
+  "description": "An AI IT helpdesk phone agent that spots social-engineering callers. Built on Twilio ConversationRelay and Claude.",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "chat": "node scripts/chat.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@fastify/formbody": "^9.0.2",
+    "@fastify/websocket": "^11.3.8",
+    "dotenv": "^18.0.10",
+    "fastify": "^5.12.10",
+    "twilio": "^6.4.1"
+  }
+}
